@@ -22,6 +22,10 @@ uv run --locked python -m http.server 8000 --directory _site
 Open <http://localhost:8000>. Serve the generated `_site/` over HTTP rather
 than opening `index.html` directly.
 
+For GitHub Pages, set the source to **GitHub Actions** under **Settings → Pages**.
+The [Pages workflow](.github/workflows/pages.yml) builds the site on pull requests
+and deploys it from the default branch.
+
 ## Terminal
 
 The ASCII rendering fits the terminal as it resizes. Install
