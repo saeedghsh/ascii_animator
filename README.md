@@ -1,13 +1,34 @@
 # ASCII Extruder
 
 Give an SVG or PNG drawing a little depth and spin it around its vertical axis
-in the terminal. The drawing is rendered with ASCII characters and fits the
-terminal as it resizes.
+in ASCII. Preview the rotation in your browser or terminal, or save it as a GIF.
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) to run
-the project with Python 3.10 or later. For SVG input, also install the Inkscape
-CLI and make sure `inkscape` is on your `PATH`. From the repository root, run
-the following with the path to your drawing.
+## Browser app
+
+Try the sample drawing or choose your own SVG or PNG. Adjust the depth and
+rotation time, pause or scrub to a particular angle, and download a looping GIF.
+Processing stays on your device. The browser downloads Pyodide and Pillow from
+jsDelivr on first use; it uses the same Python renderer as the CLI. Browser SVG
+rendering does not use Inkscape and does not load external assets referenced by
+an SVG, so use self-contained files.
+
+Build and serve the static site locally:
+
+```bash
+uv run --locked python scripts/build_pages.py
+uv run --locked python -m http.server 8000 --directory _site
+```
+
+Open <http://localhost:8000>. Serve the generated `_site/` over HTTP rather
+than opening `index.html` directly.
+
+## Terminal
+
+The ASCII rendering fits the terminal as it resizes. Install
+[uv](https://docs.astral.sh/uv/getting-started/installation/) to run the project
+with Python 3.10 or later. For SVG input, also install the Inkscape CLI and make
+sure `inkscape` is on your `PATH`. From the repository root, run the following
+with the path to your drawing.
 
 ```bash
 uv run spin.py drawing.svg
@@ -39,11 +60,12 @@ background. Transparent areas and holes remain open in the extrusion.
 
 ## Code quality
 
-Run the same lint and formatting checks locally that CI runs.
+Run the same lint, formatting, and test checks locally that CI runs.
 
 ```bash
 uv run --locked ruff check
 uv run --locked ruff format --check
+uv run --locked python -m pytest
 ```
 
 # Notice
