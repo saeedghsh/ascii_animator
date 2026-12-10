@@ -10,6 +10,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -18,6 +19,7 @@ SAMPLES_PER_CELL = 2
 CELL_ASPECT = 2
 MASK_SIZE = 512
 FRAME_INTERVAL = 1 / 30
+EXPORT_CANVAS = (80, 24)
 
 
 @dataclass(frozen=True)
@@ -57,8 +59,12 @@ def read_image(path: Path) -> Image.Image:
 
 
 def load_drawing(path: Path) -> Drawing:
-    """Extract the horizontal spans of an image's silhouette."""
-    image = read_image(path)
+    """Read an SVG or PNG drawing from disk."""
+    return drawing_from_image(read_image(path), str(path))
+
+
+def drawing_from_image(image: Image.Image, name: str = "This drawing") -> Drawing:
+    """Extract the horizontal spans of an RGBA image's silhouette."""
     coverage = image.getchannel("A")
     if coverage.getextrema()[0] == 255:
         coverage = ImageOps.invert(image.convert("L"))
@@ -70,7 +76,7 @@ def load_drawing(path: Path) -> Drawing:
     mask = coverage.point([0] * 128 + [255] * 128)
     bounds = mask.getbbox()
     if bounds is None:
-        raise ValueError(f"{path} contains no visible foreground")
+        raise ValueError(f"{name} contains no visible foreground")
 
     mask = mask.crop(bounds)
     pixels = mask.tobytes()
@@ -165,8 +171,10 @@ def animate(drawing: Drawing, depth_ratio: float, period: float) -> None:
         sys.stdout.flush()
 
 
-def save_gif(drawing: Drawing, depth_ratio: float, period: float, path: Path) -> None:
-    """Export one revolution of the ASCII render as a looping GIF."""
+def save_gif(
+    drawing: Drawing, depth_ratio: float, period: float, output: Path | BinaryIO
+) -> None:
+    """Export one revolution as a looping GIF to a file or binary stream."""
     # GIF stores delays in centiseconds. Allow at least four 20 ms frames,
     # and keep the total delay representable even if Pillow merges frames.
     if not 0.08 <= period <= 655.35:
@@ -175,7 +183,7 @@ def save_gif(drawing: Drawing, depth_ratio: float, period: float, path: Path) ->
     # Cap sampling to bound the number of images kept in memory.
     frame_count = min(180, max(4, round(period / FRAME_INTERVAL)))
 
-    columns, lines = 80, 24
+    columns, lines = EXPORT_CANVAS
     cell_width = 10
     cell_height = cell_width * CELL_ASPECT
     font = ImageFont.load_default()
@@ -204,7 +212,7 @@ def save_gif(drawing: Drawing, depth_ratio: float, period: float, path: Path) ->
         durations.append(10 * (end - start))
 
     frames[0].save(
-        path,
+        output,
         format="GIF",
         save_all=True,
         append_images=frames[1:],
