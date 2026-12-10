@@ -22,6 +22,18 @@ To print a single frame, use `--angle` with an angle in degrees.
 uv run spin.py drawing.png --angle 45
 ```
 
+To save one full rotation as a looping GIF instead of playing it in the
+terminal, use `--gif` with an output path.
+
+```bash
+uv run spin.py drawing.png --gif rotation.gif --period 4
+```
+
+The GIF uses a fixed 80×24 ASCII canvas and works without a terminal. `--depth`
+and `--period` apply to the export, but `--gif` and `--angle` cannot be used
+together. GIF periods range from 0.08 to 655.35 seconds and are rounded to the
+nearest hundredth of a second.
+
 Use artwork on a transparent background or a dark drawing on a light
 background. Transparent areas and holes remain open in the extrusion.
 

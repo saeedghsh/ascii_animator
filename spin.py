@@ -1,4 +1,4 @@
-"""Spin an extruded SVG or PNG drawing in an ASCII terminal."""
+"""Spin an extruded SVG or PNG drawing as ASCII in a terminal or GIF."""
 
 import argparse
 import io
@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 SHADES = " .:-=+*#%@"
 SAMPLES_PER_CELL = 2
@@ -165,6 +165,54 @@ def animate(drawing: Drawing, depth_ratio: float, period: float) -> None:
         sys.stdout.flush()
 
 
+def save_gif(drawing: Drawing, depth_ratio: float, period: float, path: Path) -> None:
+    """Export one revolution of the ASCII render as a looping GIF."""
+    # GIF stores delays in centiseconds. Allow at least four 20 ms frames,
+    # and keep the total delay representable even if Pillow merges frames.
+    if not 0.08 <= period <= 655.35:
+        raise ValueError("--gif requires --period between 0.08 and 655.35 seconds")
+    ticks = round(period * 100)
+    # Cap sampling to bound the number of images kept in memory.
+    frame_count = min(180, max(4, round(period / FRAME_INTERVAL)))
+
+    columns, lines = 80, 24
+    cell_width = 10
+    cell_height = cell_width * CELL_ASPECT
+    font = ImageFont.load_default()
+    glyphs = {}
+    for glyph in SHADES[1:]:
+        tile = Image.new("L", (cell_width, cell_height))
+        glyph_width = font.getmask(glyph).size[0]
+        ImageDraw.Draw(tile).text(
+            ((cell_width - glyph_width) // 2, 4), glyph, fill=255, font=font
+        )
+        glyphs[glyph] = tile
+
+    frames = []
+    durations = []
+    for index in range(frame_count):
+        angle = math.tau * index / frame_count
+        frame = render_frame(drawing, columns, lines, angle, depth_ratio)
+        image = Image.new("L", (columns * cell_width, lines * cell_height))
+        for row, line in enumerate(frame.split("\n")):
+            for column, glyph in enumerate(line):
+                if glyph != " ":
+                    image.paste(glyphs[glyph], (column * cell_width, row * cell_height))
+        frames.append(image)
+        start = round(ticks * index / frame_count)
+        end = round(ticks * (index + 1) / frame_count)
+        durations.append(10 * (end - start))
+
+    frames[0].save(
+        path,
+        format="GIF",
+        save_all=True,
+        append_images=frames[1:],
+        duration=durations,
+        loop=0,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("drawing", type=Path, help="SVG or PNG file")
@@ -174,9 +222,11 @@ def main() -> None:
     parser.add_argument(
         "--period", type=float, default=6, help="seconds per revolution"
     )
-    parser.add_argument(
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
         "--angle", type=float, help="print one frame at this angle in degrees"
     )
+    output.add_argument("--gif", type=Path, help="save one full revolution as a GIF")
     args = parser.parse_args()
     if not 0 < args.depth <= 1:
         parser.error("--depth must be greater than 0 and at most 1")
@@ -184,11 +234,14 @@ def main() -> None:
         parser.error("--period must be a positive finite number")
     if args.angle is not None and not math.isfinite(args.angle):
         parser.error("--angle must be finite")
-    if args.angle is None and not sys.stdout.isatty():
-        parser.error("animation requires a terminal. Use --angle to print one frame.")
+    if args.gif is None and args.angle is None and not sys.stdout.isatty():
+        parser.error("animation requires a terminal. Use --angle or --gif instead.")
 
     try:
         drawing = load_drawing(args.drawing)
+        if args.gif is not None:
+            save_gif(drawing, args.depth, args.period, args.gif)
+            return
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         parser.error(str(error))
 
