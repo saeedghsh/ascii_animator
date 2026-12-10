@@ -185,9 +185,7 @@ def main() -> None:
     if args.angle is not None and not math.isfinite(args.angle):
         parser.error("--angle must be finite")
     if args.angle is None and not sys.stdout.isatty():
-        parser.error(
-            "animation requires a terminal. Use --angle to print one frame."
-        )
+        parser.error("animation requires a terminal. Use --angle to print one frame.")
 
     try:
         drawing = load_drawing(args.drawing)

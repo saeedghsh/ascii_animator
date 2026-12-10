@@ -25,6 +25,15 @@ uv run spin.py drawing.png --angle 45
 Use artwork on a transparent background or a dark drawing on a light
 background. Transparent areas and holes remain open in the extrusion.
 
+## Code quality
+
+Run the same lint and formatting checks locally that CI runs.
+
+```bash
+uv run --locked ruff check
+uv run --locked ruff format --check
+```
+
 # Notice
 
 Made with Codex, GPT-6.2 Sol.
